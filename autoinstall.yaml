@@ -1,0 +1,91 @@
+# autoinstall.yaml
+version: 1
+interactive-sections: []
+
+# Localization
+locale: en_US.UTF-8
+keyboard:
+  layout: us
+  variant: ''
+timezone: America/Toronto
+
+identity:
+  hostname: UbuntuDesktop
+  username: fsilva
+  realname: Flavio Silva
+  password: "$6$tk7xPeISt.I9VrgP$9lYFUZYLmFOr4u3Dz4ub9Y9FjuHc4O0xnl6Lnv.8FTapAMF5e59XYSPaERwWZXVczS5mitSTfo.Rt1GOKupKH/"
+
+storage:
+  layout:
+    name: direct
+  grub:
+    install_device: /dev/sda
+
+network:
+  version: 2
+  ethernets:
+    eth0:
+      dhcp4: true
+
+packages:
+  - openssh-server
+  - curl
+  - wget
+  - vim
+  - python3-pip
+  - whois
+  - npm
+  - git
+  - snapd
+  - vlc
+  - terminator
+  - stacer
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - apt-transport-https
+
+ssh:
+  install-server: true
+  allow-pw: true
+
+user-data:
+  disable_root: false
+  chpasswd:
+    expire: false
+
+late-commands:
+  # Enable universe repo (for stacer)
+  - 'curtin in-target --target=/target -- add-apt-repository -y universe'
+  - 'curtin in-target --target=/target -- apt-get update'
+
+  # === Docker Setup ===
+  - 'curtin in-target --target=/target -- install -m 0755 -d /etc/apt/keyrings'
+  - 'curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /target/etc/apt/keyrings/docker.gpg'
+  - 'curtin in-target --target=/target -- chmod a+r /etc/apt/keyrings/docker.gpg'
+  - 'curtin in-target --target=/target -- sh -c "echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable\" > /etc/apt/sources.list.d/docker.list"'
+  - 'curtin in-target --target=/target -- apt-get update'
+  - 'curtin in-target --target=/target -- apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
+  - 'curtin in-target --target=/target -- usermod -aG docker fsilva'
+
+  # === Kubernetes (kubectl) ===
+  - 'curl -fsSLo /target/etc/apt/keyrings/kubernetes-archive-keyring.gpg https://packages.cloud.google.com/apt/doc/apt-key.gpg'
+  - 'curtin in-target --target=/target -- chmod a+r /etc/apt/keyrings/kubernetes-archive-keyring.gpg'
+  - 'curtin in-target --target=/target -- sh -c "echo \"deb [signed-by=/etc/apt/keyrings/kubernetes-archive-keyring.gpg] https://apt.kubernetes.io/ kubernetes-xenial main\" > /etc/apt/sources.list.d/kubernetes.list"'
+  - 'curtin in-target --target=/target -- apt-get update'
+  - 'curtin in-target --target=/target -- apt-get install -y kubectl'
+
+  # === Developer Tools ===
+  - 'curtin in-target --target=/target -- snap install code --classic'
+  - 'curl -LsSf https://astral.sh/uv/install.sh | sh -s -- -y'
+  - 'curtin in-target --target=/target -- ln -s /root/.local/bin/uv /usr/local/bin/uv'
+  - 'curtin in-target --target=/target -- runuser -l fsilva -c "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash"'
+
+  # === Git Configuration ===
+  - 'curtin in-target --target=/target -- runuser -l fsilva -c "git config --global init.defaultBranch main"'
+  - 'curtin in-target --target=/target -- runuser -l fsilva -c "git config --global user.name \"fsilva Ubuntu\""'
+  - 'curtin in-target --target=/target -- runuser -l fsilva -c "git config --global user.email \"flavio.weinsteinsilva@mail.mcgill.ca\""'
+
+  # OPTIONAL: Passwordless sudo
+  # - 'echo "fsilva ALL=(ALL) NOPASSWD:ALL" > /target/etc/sudoers.d/fsilva'
+  # - 'chmod 440 /target/etc/sudoers.d/fsilva'
